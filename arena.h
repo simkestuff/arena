@@ -1,0 +1,65 @@
+#ifndef ARENA_H_
+#define ARENA_H_
+
+#include <stddef.h>
+#include <stdalign.h>
+
+// A fixed-size arena (bump allocator): one block of memory, handed out in
+// order, freed all at once with reset or destroy. Individual allocations
+// can't be freed.
+//
+// The struct and the memory it manages are ONE allocation: the struct is
+// followed directly by `capacity` bytes. The fields are private; use the
+// functions below.
+typedef struct sk_arena {
+    void *base;      // ptr to begin of memory where allocations will start
+    size_t capacity; // size of that memory in bytes
+    size_t offset;   // bytes used so far, including alignment padding
+} SKArena;
+
+// API
+// Create an arena with room for `capacity` bytes. Returns NULL if capacity is
+// 0, if the size computation would overflow, or if the allocation fails.
+// Free it with sk_arena_destroy().
+SKArena *sk_arena_create(size_t capacity);
+
+// Free the arena and all its memory. Every pointer handed out by it becomes
+// invalid. sk_arena_destroy(NULL) does nothing.
+void sk_arena_destroy(SKArena *arenap);
+
+// Make all the memory available again, without freeing it. Every pointer
+// handed out before becomes invalid, and the old contents are not cleared.
+void sk_arena_reset(SKArena *arenap);
+
+// Allocate `size` bytes aligned to `align` (a power of two, not 0).
+// The memory is NOT initialized. Returns NULL if there is not enough room left
+// (padding included). Size 0 succeeds without using any room, and the result
+// must not be dereferenced.
+void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align);
+
+// Same, wrapper, aligned for any standard type (alignof(max_align_t)).
+void *sk_arena_alloc(SKArena *arenap, size_t size);
+
+// Like the two above, but the memory is zeroed.
+void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align);
+void *sk_arena_alloc_zero(SKArena *arenap, size_t size);
+
+// Bytes used so far (padding included) and total capacity in bytes.
+size_t sk_arena_used(const SKArena *arena);
+size_t sk_arena_capacity(const SKArena *arena);
+
+// Allocate one object of `type`, correctly sized and aligned.
+#define SK_ARENA_NEW(arena, type) \
+    ((type *)sk_arena_alloc_aligned((arena), sizeof(type), alignof(type)))
+
+#endif // ARENA_H_
+
+// Arena implementation
+#ifdef ARENA_IMPLEMENTATION
+#ifndef ARENA_IMPLEMENTATION_DONE
+#define ARENA_IMPLEMENTATION_DONE
+
+
+
+#endif // ARENA_IMPLEMENTATION_DONE
+#endif // ARENA_IMPLEMENTATION
