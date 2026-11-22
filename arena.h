@@ -118,6 +118,7 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
 
 size_t sk_arena_used(const SKArena *arenap)
 {
+    assert(arenap != NULL);
     return arenap->offset;
 }
 
