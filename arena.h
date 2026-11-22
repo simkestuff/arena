@@ -32,6 +32,8 @@ void sk_arena_destroy(SKArena *arenap);
 void sk_arena_reset(SKArena *arenap);
 
 // Allocate `size` bytes aligned to `align` (a power of two, not 0).
+// When compiled with -DNDEBUG and arenap is NULL or `align` is not correct
+// function will fail silently. Caller must ensure these parameters are correct.
 // The memory is NOT initialized. Returns NULL if there is not enough room left
 // (padding included). Size 0 succeeds without using any room, and the result
 // must not be dereferenced.
@@ -82,6 +84,34 @@ void sk_arena_destroy(SKArena *arenap)
     if (arenap != NULL) free(arenap);
 }
 
+void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
+{
+    assert(arenap != NULL);
+    // align is not 0 and is power of 2
+    assert(align != 0 && (align & (align - 1)) == 0);
+
+    if (size == 0)
+	return (char *)arenap->base + arenap->offset;
+    
+    uintptr_t address	= (uintptr_t)arenap->base + arenap->offset;
+    size_t rem	        = address & (align - 1); // how far from last multiple
+    size_t pad	        = (align - rem) & (align - 1); // bytes to reach next multiple
+
+    // check if there is enough space
+    size_t remaining = arenap->capacity - arenap->offset;
+    if (pad > remaining) return NULL;
+    if (size > remaining - pad) return NULL;
+    
+    address = address + pad; // allocation start here
+    arenap->offset = arenap->offset + pad + size;
+
+    return (void *)address;
+}
+
+size_t sk_arena_used(const SKArena *arenap)
+{
+    return arenap->offset;
+}
 
 #endif // ARENA_IMPLEMENTATION_DONE
 #endif // ARENA_IMPLEMENTATION
