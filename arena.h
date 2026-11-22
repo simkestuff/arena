@@ -45,8 +45,8 @@ void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align);
 void *sk_arena_alloc_zero(SKArena *arenap, size_t size);
 
 // Bytes used so far (padding included) and total capacity in bytes.
-size_t sk_arena_used(const SKArena *arena);
-size_t sk_arena_capacity(const SKArena *arena);
+size_t sk_arena_used(const SKArena *arenap);
+size_t sk_arena_capacity(const SKArena *arenap);
 
 // Allocate one object of `type`, correctly sized and aligned.
 #define SK_ARENA_NEW(arena, type) \
