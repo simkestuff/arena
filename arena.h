@@ -64,6 +64,7 @@ size_t sk_arena_capacity(const SKArena *arenap);
 #include <stdlib.h>
 #include <stdint.h>
 #include <assert.h>
+#include <string.h>
 
 SKArena *sk_arena_create(size_t capacity)
 {
@@ -82,6 +83,13 @@ SKArena *sk_arena_create(size_t capacity)
 void sk_arena_destroy(SKArena *arenap)
 {
     if (arenap != NULL) free(arenap);
+}
+
+void sk_arena_reset(SKArena *arenap)
+{
+    assert(arenap != NULL);
+    memset(arenap->base, 0, arenap->capacity);
+    arenap->offset = 0;
 }
 
 void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
