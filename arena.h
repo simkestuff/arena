@@ -116,6 +116,12 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
     return (void *)address;
 }
 
+void *sk_arena_alloc(SKArena *arenap, size_t size)
+{
+    return sk_sk_arena_alloc_aligned(arenap, size, alignof(max_align_t));
+}
+
+void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align)
 size_t sk_arena_used(const SKArena *arenap)
 {
     assert(arenap != NULL);
