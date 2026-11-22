@@ -122,5 +122,11 @@ size_t sk_arena_used(const SKArena *arenap)
     return arenap->offset;
 }
 
+size_t sk_arena_capacity(const SKArena *arenap)
+{
+    assert(arenap != NULL);
+    return arenap->capacity;
+}
+
 #endif // ARENA_IMPLEMENTATION_DONE
 #endif // ARENA_IMPLEMENTATION
