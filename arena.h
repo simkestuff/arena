@@ -59,10 +59,12 @@ size_t sk_arena_capacity(const SKArena *arena);
 #ifndef ARENA_IMPLEMENTATION_DONE
 #define ARENA_IMPLEMENTATION_DONE
 
+#include <stdlib.h>
+#include <stdint.h>
 
 SKArena *sk_arena_create(size_t capacity)
 {
-    if (capacity == 0) return NULL;
+    if (capacity == 0 || capacity > SIZE_MAX) return NULL;
     
     SKArena *arenap = malloc(sizeof(SKArena) + capacity);
     if (arenap == NULL) return NULL;
