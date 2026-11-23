@@ -83,7 +83,7 @@ SKArena *sk_arena_create(size_t capacity)
 
 void sk_arena_destroy(SKArena *arenap)
 {
-    if (arenap != NULL) free(arenap);
+    free(arenap);
 }
 
 void sk_arena_reset(SKArena *arenap)
