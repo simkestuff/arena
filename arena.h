@@ -88,7 +88,6 @@ void sk_arena_destroy(SKArena *arenap)
 void sk_arena_reset(SKArena *arenap)
 {
     assert(arenap != NULL);
-    memset(arenap->base, 0, arenap->capacity);
     arenap->offset = 0;
 }
 
