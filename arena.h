@@ -20,6 +20,7 @@ typedef struct sk_arena {
 // API
 // Create an arena with room for `capacity` bytes. Returns NULL if capacity is
 // 0, if the size computation would overflow, or if the allocation fails.
+// Padding (due to the alignment) counts against the capacity.
 // Free it with sk_arena_destroy().
 SKArena *sk_arena_create(size_t capacity);
 
