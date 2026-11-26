@@ -51,6 +51,7 @@ SKArena *sk_arena_create(size_t size)
 {
     if (size == 0) return NULL;
 
+    if (size > SIZE_MAX - sizeof(SKArena) - sizeof(SKArena_chunk)) return NULL;
     SKArena *p = malloc(sizeof(SKArena) + sizeof(SKArena_chunk) + size);
     if (p == NULL) return NULL;
 
