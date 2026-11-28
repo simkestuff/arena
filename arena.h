@@ -93,17 +93,22 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
     size_t pad; // bytes to reach next multiple align
     
     if (size == 0) return (char *)cur->data + cur->used;
+    if (size > SIZE_MAX - (align - 1)) return NULL;
 
-    // bigger than default_size
-    if (size > arenap->default_size) {
-	SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + size);
+    size_t need = size + align - 1;
+    
+    // bigger than default chunk capacity
+    if (need > SIZE_MAX - sizeof(SKArena_chunk)) return NULL;
+    if (need > arenap->default_size) {
+	SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + size + align - 1);
+	if (new == NULL) return NULL;
 	new->prev = cur->prev;
 	cur->prev = new;
 	new->data = (char *)new + sizeof(SKArena_chunk);
 	address = (uintptr_t)new->data;
 	rem	= address & (align - 1);
 	pad	= (align - rem) & (align - 1);
-	new->capacity = size;
+	new->capacity = need;
 	new->used = size + pad;
 	address += pad;
 	arenap->capacity += new->capacity;
@@ -113,24 +118,24 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
 
     SKArena_chunk *chunk = cur; 
     while (chunk != NULL) {
+	address          = (uintptr_t)chunk->data + chunk->used;
+	rem	         = address & (align - 1); // how far from last multiple align
+	pad	         = (align - rem) & (align - 1); // bytes to reach next multiple align
 	size_t remaining = chunk->capacity - chunk->used; // free space
 	if (pad > remaining || size > remaining - pad) { // not enough space in chunk
 	    chunk = chunk->prev;
-	    if (chunk != NULL) {
-		address = (uintptr_t)chunk->data + chunk->used;
-		rem	      = address & (align - 1); // how far from last multiple align
-		pad	      = (align - rem) & (align - 1); // bytes to reach next multiple align
-	    }
 	} else {
 	    address += pad; // align address
 	    chunk->used = chunk->used + pad + size;
-	    arenap->used += chunk->used;
+	    arenap->used = arenap->used + pad + size;
 	    return (void *)address;
 	}
     }
 
-    // no sufficient space in any chunk
+    // if no sufficient space in any existing chunk create new chunk
+    // in create() there is check that default_size will not overflow
     SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + arenap->default_size);
+    if (new == NULL) return NULL;
     new->prev = cur;
     arenap->cur = new;
     new->data = (char *)new + sizeof(SKArena_chunk);
