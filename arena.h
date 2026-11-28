@@ -10,7 +10,7 @@ struct sk_chunk {
     struct sk_chunk *prev;
     void *data;
     size_t capacity;
-    size_t used;
+    size_t used; // actually used, include padding due to alignment
 };
 
 typedef struct sk_arena SKArena;
@@ -18,8 +18,9 @@ typedef struct sk_arena SKArena;
 struct sk_arena {
     SKArena_chunk *cur;
     size_t default_size;
-    size_t capacity;
-    size_t used;
+    size_t capacity; 
+    size_t requested; // user requested
+    size_t used; // actually used because of requestes
 };
 
 // `size` default chunk size
@@ -57,6 +58,7 @@ SKArena *sk_arena_create(size_t size)
 
     p->default_size = size;
     p->capacity = size;
+    p->requested = 0;
     p->used = 0;
     SKArena_chunk *chunk = (SKArena_chunk *)((char *)p + sizeof(SKArena));
     p->cur = chunk;
@@ -88,64 +90,72 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
     assert(align != 0 && (align & (align - 1)) == 0);
 
     SKArena_chunk *cur = arenap->cur;
-    uintptr_t address;
-    size_t rem; // how far from last multiple align
-    size_t pad; // bytes to reach next multiple align
-    
+    // is size overflow size_t then allocation will be wrong
     if (size == 0) return (char *)cur->data + cur->used;
     if (size > SIZE_MAX - (align - 1)) return NULL;
-
-    size_t need = size + align - 1;
     
-    // bigger than default chunk capacity
-    if (need > SIZE_MAX - sizeof(SKArena_chunk)) return NULL;
-    if (need > arenap->default_size) {
-	SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + size + align - 1);
+    uintptr_t address = (uintptr_t)cur->data + cur->used;
+    size_t rem = address & (align - 1); // how far from last multiple align
+    size_t pad = (align - rem) & (align - 1); // bytes to reach next multiple align
+
+    // check if fits inside current chunk
+    if (size > SIZE_MAX - pad) return NULL; // if overflow
+    size_t need = size + pad;
+    size_t remaining = cur->capacity - cur->used;
+    if (need < remaining) { 
+	address += pad; // align address
+	cur->used += need;
+	arenap->requested += size;
+	arenap->used += need;
+	return (void *)address;
+    }
+
+    // check if request actually bigger than default chunk capacity
+    // then it will need its own dedicated chunk
+    // actual space needed in worst case scenario (due to alignment)
+    size_t max_need = size + align - 1;
+    if (max_need > SIZE_MAX - sizeof(SKArena_chunk)) return NULL; // if overflow
+    if (max_need > arenap->default_size) {
+	SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + max_need);
 	if (new == NULL) return NULL;
+	// place new dedicated chunk behind current one
 	new->prev = cur->prev;
 	cur->prev = new;
+	// find address where object will be stored
 	new->data = (char *)new + sizeof(SKArena_chunk);
 	address = (uintptr_t)new->data;
 	rem	= address & (align - 1);
 	pad	= (align - rem) & (align - 1);
-	new->capacity = need;
-	new->used = size + pad;
 	address += pad;
+	// update structs members
+	new->capacity = max_need;
+	new->used = max_need;
 	arenap->capacity += new->capacity;
+	arenap->requested += size;
 	arenap->used += new->used;
 	return (void *)address;
     }
 
-    SKArena_chunk *chunk = cur; 
-    while (chunk != NULL) {
-	address          = (uintptr_t)chunk->data + chunk->used;
-	rem	         = address & (align - 1); // how far from last multiple align
-	pad	         = (align - rem) & (align - 1); // bytes to reach next multiple align
-	size_t remaining = chunk->capacity - chunk->used; // free space
-	if (pad > remaining || size > remaining - pad) { // not enough space in chunk
-	    chunk = chunk->prev;
-	} else {
-	    address += pad; // align address
-	    chunk->used = chunk->used + pad + size;
-	    arenap->used = arenap->used + pad + size;
-	    return (void *)address;
-	}
-    }
-
-    // if no sufficient space in any existing chunk create new chunk
+    // if no sufficient space in current chunk but fits into regular chunks
+    // create new chunk
     // in create() there is check that default_size will not overflow
     SKArena_chunk *new = malloc(sizeof(SKArena_chunk) + arenap->default_size);
     if (new == NULL) return NULL;
+    // this will become current chunk
     new->prev = cur;
     arenap->cur = new;
+    
     new->data = (char *)new + sizeof(SKArena_chunk);
+    // find address where object will be stored
     address   = (uintptr_t)new->data;
-    rem	      = address & (align - 1); // how far from last multiple align
-    pad	      = (align - rem) & (align - 1); // bytes to reach next multiple align
+    rem	      = address & (align - 1);
+    pad	      = (align - rem) & (align - 1);
     address += pad;
+    // update struct members
     new->capacity = arenap->default_size;
-    new->used = size + pad;
+    new->used = need;
     arenap->capacity += new->capacity;
+    arenap->requested += size;
     arenap->used += new->used;
     return (void *)address;
 }
