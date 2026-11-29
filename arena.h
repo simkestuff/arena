@@ -49,6 +49,7 @@ size_t sk_arena_chunk_count(const SKArena *arenap);
 #include <stdlib.h>
 #include <stdint.h>
 #include <assert.h>
+#include <string.h>
 
 SKArena *sk_arena_create(size_t size)
 {
