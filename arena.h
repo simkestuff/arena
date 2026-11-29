@@ -75,11 +75,14 @@ SKArena *sk_arena_create(size_t size)
 
 void sk_arena_destroy(SKArena *arenap)
 {
-    SKArena_chunk *chunk = arenap->cur->prev;
-    while (chunk != NULL) {
-	SKArena_chunk *tmp = chunk->prev;
-	free(chunk);
-	chunk = tmp;
+    if (arenap == NULL) return;
+    SKArena_chunk *cur = arenap->cur;
+    while (cur != NULL) {
+	SKArena_chunk *prev = cur->prev;
+	if (cur != arenap->first) {
+	    free(cur);
+	}
+	cur = prev;
     }
     free(arenap);
 }
