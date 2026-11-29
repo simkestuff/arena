@@ -17,6 +17,7 @@ typedef struct sk_arena SKArena;
 
 struct sk_arena {
     SKArena_chunk *cur;
+    SKArena_chunk *first; // chunk created when arena is created
     size_t default_size;
     size_t capacity; 
     size_t requested; // user requested
@@ -62,6 +63,7 @@ SKArena *sk_arena_create(size_t size)
     p->used = 0;
     SKArena_chunk *chunk = (SKArena_chunk *)((char *)p + sizeof(SKArena));
     p->cur = chunk;
+    p->first = chunk;
 
     chunk->data = (char *)chunk + sizeof(SKArena_chunk);
     chunk->capacity = size;
