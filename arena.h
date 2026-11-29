@@ -34,6 +34,7 @@ void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align);
 void *sk_arena_alloc_zero(SKArena *arenap, size_t size);
 size_t sk_arena_used(const SKArena *arenap);
 size_t sk_arena_capacity(const SKArena *arenap);
+size_t sk_arena_chunk_count(const SKArena *arenap);
 
 #define SK_ARENA_NEW(arena, type) \
     ((type *)sk_arena_alloc_aligned((arena), sizeof(type), alignof(type)))
@@ -204,7 +205,7 @@ void *sk_arena_alloc(SKArena *arenap, size_t size)
 
 // void *sk_arena_alloc_zero(SKArena *arenap, size_t size)
 // {
-//     return NULL;
+//     return sk_arena_alloc_zero_aligned(arenap, size, alignof(max_align_t));
 // }
 
 size_t sk_arena_used(const SKArena *arenap)
@@ -215,6 +216,17 @@ size_t sk_arena_used(const SKArena *arenap)
 size_t sk_arena_capacity(const SKArena *arenap)
 {
     return arenap->capacity;
+}
+
+size_t sk_arena_chunk_count(const SKArena *arenap)
+{
+    SKArena_chunk *cur = arenap->cur;
+    size_t count = 0;
+    while (cur != NULL) {
+	count++;
+	cur = cur->prev;
+    }
+    return count;
 }
 
 
