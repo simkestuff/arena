@@ -198,15 +198,19 @@ void *sk_arena_alloc(SKArena *arenap, size_t size)
     return sk_arena_alloc_aligned(arenap, size, alignof(max_align_t));
 }
 
-// void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align)
-// {
-//     return NULL;
-// }
+void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align)
+{
+    void *p = sk_arena_alloc_aligned(arenap, size, align);
+    if (p != NULL && size != 0) {
+	memset(p, 0, size);
+    }
+    return p;
+}
 
-// void *sk_arena_alloc_zero(SKArena *arenap, size_t size)
-// {
-//     return sk_arena_alloc_zero_aligned(arenap, size, alignof(max_align_t));
-// }
+void *sk_arena_alloc_zero(SKArena *arenap, size_t size)
+{
+    return sk_arena_alloc_zero_aligned(arenap, size, alignof(max_align_t));
+}
 
 size_t sk_arena_used(const SKArena *arenap)
 {
