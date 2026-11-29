@@ -84,6 +84,20 @@ void sk_arena_destroy(SKArena *arenap)
     free(arenap);
 }
 
+// Gave memory address from ONE chunk; NULL if it doesn't fit.
+static void *chunk_take(SKArena_chunk *c, size_t size, size_t align)
+{
+    uintptr_t address = (uintptr_t)c->data + c->used;
+    size_t rem = address & (align - 1); // how far from last multiple align
+    size_t pad = (align - rem) & (align - 1); // bytes to reach next multiple align
+    size_t remaining = c->capacity - c->used;
+    if (pad > remaining || size > remaining - pad) return NULL;
+    c->used += pad;
+    void *result = (char *)c->data + c->used;
+    c->used += size;
+    return result;
+}
+
 // address returned must be divisible by align
 void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
 {
@@ -96,20 +110,13 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
     if (size == 0) return (char *)cur->data + cur->used;
     if (size > SIZE_MAX - (align - 1)) return NULL;
     
-    uintptr_t address = (uintptr_t)cur->data + cur->used;
-    size_t rem = address & (align - 1); // how far from last multiple align
-    size_t pad = (align - rem) & (align - 1); // bytes to reach next multiple align
-
-    // check if fits inside current chunk
-    if (size > SIZE_MAX - pad) return NULL; // if overflow
-    size_t need = size + pad;
-    size_t remaining = cur->capacity - cur->used;
-    if (need < remaining) { 
-	address += pad; // align address
-	cur->used += need;
+    // try if fits inside current chunk
+    size_t used_before = cur->used;
+    void *res = chunk_take(cur, size, align);
+    if (res != NULL) {
+	arenap->used += (cur->used - used_before);
 	arenap->requested += size;
-	arenap->used += need;
-	return (void *)address;
+	return res;
     }
 
     // check if request actually bigger than default chunk capacity
@@ -123,19 +130,19 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
 	// place new dedicated chunk behind current one
 	new->prev = cur->prev;
 	cur->prev = new;
-	// find address where object will be stored
-	new->data = (char *)new + sizeof(SKArena_chunk);
-	address = (uintptr_t)new->data;
-	rem	= address & (align - 1);
-	pad	= (align - rem) & (align - 1);
-	address += pad;
-	// update structs members
+	// set new fields
 	new->capacity = max_need;
-	new->used = max_need;
-	arenap->capacity += new->capacity;
-	arenap->requested += size;
-	arenap->used += new->used;
-	return (void *)address;
+	new->used = 0;
+	new->data = (char *)new + sizeof(SKArena_chunk);
+	res = chunk_take(new, size, align);
+	if (res != NULL) {
+	    // update arena structs members
+	    arenap->capacity += new->capacity;
+	    arenap->requested += size;
+	    arenap->used += new->used;
+	    
+	    return res;
+	}
     }
 
     // if no sufficient space in current chunk but fits into regular chunks
@@ -146,21 +153,48 @@ void *sk_arena_alloc_aligned(SKArena *arenap, size_t size, size_t align)
     // this will become current chunk
     new->prev = cur;
     arenap->cur = new;
-    
-    new->data = (char *)new + sizeof(SKArena_chunk);
-    // find address where object will be stored
-    address   = (uintptr_t)new->data;
-    rem	      = address & (align - 1);
-    pad	      = (align - rem) & (align - 1);
-    address += pad;
-    // update struct members
+    // set new fields
     new->capacity = arenap->default_size;
-    new->used = need;
-    arenap->capacity += new->capacity;
-    arenap->requested += size;
-    arenap->used += new->used;
-    return (void *)address;
+    new->used = 0;
+    new->data = (char *)new + sizeof(SKArena_chunk);
+    res = chunk_take(new, size, align);
+    if (res != NULL) {
+	// update arena struct members
+	arenap->capacity += new->capacity;
+	arenap->requested += size;
+	arenap->used += new->used;
+	return res;
+    }
+
+    return NULL;
 }
+
+// void *sk_arena_alloc(SKArena *arenap, size_t size)
+// {
+//     //return sk_arena_alloc_aligned(arenap, size, 16);
+//     return NULL;
+// }
+
+// void *sk_arena_alloc_zero_aligned(SKArena *arenap, size_t size, size_t align)
+// {
+//     return NULL;
+// }
+
+// void *sk_arena_alloc_zero(SKArena *arenap, size_t size)
+// {
+//     return NULL;
+// }
+
+size_t sk_arena_used(const SKArena *arenap)
+{
+    return arenap->used;
+}
+
+size_t sk_arena_capacity(const SKArena *arenap)
+{
+    return arenap->capacity;
+}
+
 
 #endif // ARENA_IMPLEMENTATION_DONE
 #endif // ARENA_IMPLEMENTATION
