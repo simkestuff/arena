@@ -89,21 +89,20 @@ void sk_arena_destroy(SKArena *arenap)
 
 void sk_arena_reset(SKArena *arenap)
 {
+    if (arenap == NULL) return;
     SKArena_chunk *cur = arenap->cur;
-    SKArena_chunk *first = NULL;
     while (cur != NULL) {
 	SKArena_chunk *prev = cur->prev;
-	if (cur == arenap->first) {
-	    first = cur;
-	    cur = prev;
-	} else {
+	if (cur != arenap->first) {
 	    free(cur);
-	    cur = prev;
 	}
+	cur = prev;
     }
-    arenap->cur = first;
+    
+    arenap->cur = arenap->first;
+    arenap->cur->prev = NULL;
     arenap->cur->used = 0;
-    arenap->capacity = first->capacity;
+    arenap->capacity = arenap->first->capacity;
     arenap->used = 0;
     arenap->requested = 0;
 }
