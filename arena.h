@@ -84,6 +84,27 @@ void sk_arena_destroy(SKArena *arenap)
     free(arenap);
 }
 
+void sk_arena_reset(SKArena *arenap)
+{
+    SKArena_chunk *cur = arenap->cur;
+    SKArena_chunk *first = NULL;
+    while (cur != NULL) {
+	SKArena_chunk *prev = cur->prev;
+	if (cur == arenap->first) {
+	    first = cur;
+	    cur = prev;
+	} else {
+	    free(cur);
+	    cur = prev;
+	}
+    }
+    arenap->cur = first;
+    arenap->cur->used = 0;
+    arenap->capacity = first->capacity;
+    arenap->used = 0;
+    arenap->requested = 0;
+}
+
 // Gave memory address from ONE chunk; NULL if it doesn't fit.
 static void *chunk_take(SKArena_chunk *c, size_t size, size_t align)
 {
